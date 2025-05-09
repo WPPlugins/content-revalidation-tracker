@@ -5,7 +5,7 @@ Tags: revalidation, content, API, post updates, user updates
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -66,10 +66,16 @@ Yes, the plugin tracks all post types, including custom post types.
 
 == Changelog ==
 
+= 1.0.1 =
+* Added Filter Hook `http_request_timeout` to set the HTTP request timeout to minimum `20 seconds` for revalidation API calls.
+
 = 1.0.0 =
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.0.1 =
+Added Filter Hook http_request_timeout to set the HTTP request timeout to minimum 20 seconds for revalidation API calls.
 
 = 1.0.0 =
 Initial release of the Content Revalidation Tracker plugin.
