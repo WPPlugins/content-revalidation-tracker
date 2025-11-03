@@ -1,89 +1,106 @@
 === Content Revalidation Tracker ===
-Contributors: Dropndot
-Donate link: https://dropndot.com
-Tags: revalidation, content, API, post updates, user updates
-Requires at least: 6.0
+Contributors: dropndot
+Donate link: https://dropndot.com/
+Tags: nextjs, headless, revalidation, api, static
+Requires at least: 6.3
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 2.0.0
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Content Revalidation Tracker keeps your external systems (e.g., Next.js) up-to-date with the latest changes to posts, pages, and user profiles on your WordPress site.
+Auto-triggers frontend revalidation on post, page, user, or taxonomy updates. Ideal for Next.js and headless WordPress setups.
 
 == Description ==
 
-Introducing the "Content Revalidation Tracker" plugin – your solution to keeping your external systems (e.g., `Next.js`) synchronized with the latest changes on your WordPress site! Automatically track updates to posts, pages, and user profiles, and send relevant data to an external API for revalidation.
+The **Content Revalidation Tracker** plugin seamlessly connects your WordPress site with your frontend framework (such as **Next.js**, **Nuxt**, or **Gatsby**) to trigger revalidation via a secure API endpoint every time content changes — ensuring your site always serves the most up-to-date pages.
 
-= Features =
+This plugin is ideal for **headless WordPress** setups that use static site generation or incremental static regeneration. Whenever you update, publish, or delete posts, pages, or taxonomies, the plugin automatically sends a secure API call to your frontend to revalidate the affected pages.
 
-* Track updates to posts, pages, and user profiles.
-* Send revalidation requests to an external API.
-* Easy-to-use settings page to configure the external API endpoint and secret key.
+---
+
+### Key Features
+
+- **Automatic Revalidation** – Triggers a revalidation request whenever a post, user, or taxonomy is created, updated, trashed, or deleted.
+- **Custom Prefix Mapping (New in v2)** – Define custom URL prefixes for your post types and taxonomies to match your frontend routing structure.
+- **Granular Configuration** – Choose which post types and taxonomies are revalidated via filters.
+- **Secure API Communication** – Use a secret key and domain configuration to ensure authorized revalidation requests.
+- **Admin Test Tool (New in v2)** – Test revalidation manually from the settings page to confirm configuration.
+- **Developer Friendly** – Includes hooks and filters for advanced customization.
+
+---
+
+### Ideal For
+
+- WordPress sites powered by **Next.js**, **Nuxt**, or other static/hybrid frameworks.
+- Developers who want **automated page revalidation** after content changes.
+- Headless WordPress sites that require fast and fresh content delivery.
+
+---
 
 == Installation ==
 
-1. Download the plugin ZIP file.
-2. Log in to your WordPress admin panel.
-3. Navigate to Plugins > Add New.
-4. Click Upload Plugin and select the downloaded ZIP file.
-5. Click Install Now and then Activate the plugin.
+1. Upload the plugin folder `content-revalidation-tracker` to the `/wp-content/plugins/` directory, or install it directly from the WordPress Plugin Directory.
+2. Activate the plugin through the ‘Plugins’ screen in WordPress.
+3. Go to **Settings → Content Revalidation Tracker** to configure your:
+   - **Frontend Domain (e.g., `https://example.com`)**
+   - **Secret Key (e.g., `ad43d49b3f2e4847a6f6`)**
+4. (Optional) Configure custom prefix mapping for post types or taxonomies.
+5. Your site will now automatically trigger revalidation whenever relevant content updates occur.
 
-== Configuration ==
-
-1. After activating the plugin, go to Settings > Content Revalidation Tracker.
-2. Enter your external API domain in the Domain field (e.g., `https://example.com`).
-3. Enter your API secret key in the Secret Key field (e.g., `ad43d49b3f2e4847a6f6`).
-4. Click Save Changes.
-
-== Usage ==
-
-Once configured, the plugin will automatically send revalidation requests to your external API whenever the following actions occur:
-* **Posts and Pages:** When a post or page is created, updated, or deleted.
-* **User Profiles:** When a user profile is created, updated, or deleted.
+---
 
 == Frequently Asked Questions ==
 
-= How do I configure the plugin? =
+= Q: What kind of frontend does this plugin support? =  
+A: It’s designed for frameworks like **Next.js**, **Nuxt.js**, and **Gatsby** — any platform that supports revalidation through a secure API route.
 
-Navigate to Settings > Content Revalidation Tracker and enter your API domain and secret key.
+= Q: Do I need to add a special endpoint on my frontend? =  
+A: Yes. You’ll need to create an endpoint (e.g., `/api/revalidate`) on your frontend that listens for POST requests containing the `secret` and `path` values.
 
-= What happens if the API request fails? =
+= Q: Can I manually trigger revalidation? =  
+A: Yes, use the “Test Revalidation” button in the plugin settings to manually send a request.
 
-The plugin logs the error, which can be reviewed in the WordPress error log for debugging.
+= Q: Does this plugin work with custom post types or taxonomies? =  
+A: Absolutely. You can enable or map them from the plugin settings or through filters.
 
-= Can I customize the API request? =
+= Q: Is this compatible with caching plugins? =  
+A: Yes. The plugin works alongside caching plugins — its job is to notify your frontend to refresh specific pages.
 
-Currently, the plugin sends predefined parameters in the API request. For advanced customization, you can modify the plugin code.
-
-= Is this plugin compatible with custom post types? =
-
-Yes, the plugin tracks all post types, including custom post types.
+---
 
 == Screenshots ==
 
-1. Plugin settings page.
+1. **Settings Page** – Configure your frontend domain, secret key, and prefix mapping.
+2. **Custom Prefix Mapping** – Define custom URL prefixes for your post types and taxonomies to match your frontend routing structure.
+3. **Manual Test Tool & Activity Log** – Test your setup easily from the dashboard and view the latest revalidation events.
+
+---
 
 == Changelog ==
 
-= 1.0.1 =
-* Added Filter Hook `http_request_timeout` to set the HTTP request timeout to minimum `20 seconds` for revalidation API calls.
+= 2.0.0 =
+
+- Added: Custom post type and taxonomy prefix mapping.
+- Added: Manual test revalidation tool.
+- Added: Log limit configuration.
+- Improved: Error handling and debugging.
+- Enhanced: Security validation and code optimization.
 
 = 1.0.0 =
-* Initial release.
+
+- Initial release with automatic revalidation for posts, pages, and users.
+- Added secure secret key validation.
+- Included dashboard logging and admin notices.
+
+---
 
 == Upgrade Notice ==
 
-= 1.0.1 =
-Added Filter Hook http_request_timeout to set the HTTP request timeout to minimum 20 seconds for revalidation API calls.
+= 2.0.0 =
+Major update – includes prefix mapping, manual testing, and improved logging. Please review settings after upgrading.
 
-= 1.0.0 =
-Initial release of the Content Revalidation Tracker plugin.
-
-== Screenshots ==
-
-1. **Settings Page:** Configure your API domain and secret key.
-2. **Error Logs:** View API request errors and responses in the WordPress error log.
+---
 
 == Support ==
 
