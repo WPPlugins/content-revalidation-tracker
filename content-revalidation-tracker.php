@@ -15,7 +15,7 @@
  * Plugin URI: https://wordpress.org/plugins/content-revalidation-tracker/
  * Description: Content Revalidation Tracker builds post after creation or edition
  * Author: Dropndot Solutions
- * Version: 2.0.0
+ * Version: 2.0.1
  * Author URI: https://dropndot.com/
  * Text Domain: content-revalidation-tracker
  * License: GPL-2.0+
@@ -45,7 +45,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // ========== CONSTANTS ==========
 
-define( 'CRT_VERSION', '2.0.0' );
+define( 'CRT_VERSION', '2.0.1' );
 define( 'CRT_PLUGIN_FILE', __FILE__ );
 
 // ========== HELPER FUNCTIONS ==========
@@ -73,7 +73,7 @@ function content_revalidation_tracker_get_allowed_post_types() {
 	$public_post_types = array_values( $public_post_types );
 
 	// Apply filter to allow customization.
-	return apply_filters( 'crt_allowed_post_types', $public_post_types );
+	return apply_filters( 'content_revalidation_tracker_allowed_post_types', $public_post_types );
 }
 
 /**
@@ -85,7 +85,7 @@ function content_revalidation_tracker_get_post_type_prefixes() {
 	$prefixes = get_option( 'content_revalidation_tracker_post_type_prefixes', array() );
 
 	// Apply filter to allow code-based customization.
-	return apply_filters( 'crt_post_type_prefixes', $prefixes );
+	return apply_filters( 'content_revalidation_tracker_post_type_prefixes', $prefixes );
 }
 
 /**
@@ -97,7 +97,7 @@ function content_revalidation_tracker_get_taxonomy_prefixes() {
 	$prefixes = get_option( 'content_revalidation_tracker_taxonomy_prefixes', array() );
 
 	// Apply filter to allow code-based customization.
-	return apply_filters( 'crt_taxonomy_prefixes', $prefixes );
+	return apply_filters( 'content_revalidation_tracker_taxonomy_prefixes', $prefixes );
 }
 
 /**
@@ -122,7 +122,7 @@ function content_revalidation_tracker_get_allowed_taxonomies() {
 	$public_taxonomies = array_values( $public_taxonomies );
 
 	// Apply filter to allow customization.
-	return apply_filters( 'crt_allowed_taxonomies', $public_taxonomies );
+	return apply_filters( 'content_revalidation_tracker_allowed_taxonomies', $public_taxonomies );
 }
 
 // ========== REVALIDATION FUNCTION ==========
@@ -252,13 +252,13 @@ function content_revalidation_tracker_trigger_revalidation( $type, $id, $taxonom
 
 	// Allow plugins/themes to override whether the request should be blocking.
 	// (useful for local development where you want to observe logs).
-	$blocking = apply_filters( 'crt_request_blocking', true );
+	$blocking = apply_filters( 'content_revalidation_tracker_request_blocking', true );
 
 	// Allow override of timeout. If blocking, keep a longer timeout.
-	$timeout = apply_filters( 'crt_request_timeout', $blocking ? 45 : 1 );
+	$timeout = apply_filters( 'content_revalidation_tracker_request_timeout', $blocking ? 45 : 1 );
 
 	// User-Agent header can be filtered too.
-	$user_agent = apply_filters( 'crt_user_agent', 'WordPress/CRT-' . CRT_VERSION );
+	$user_agent = apply_filters( 'content_revalidation_tracker_user_agent', 'WordPress/CRT-' . CRT_VERSION );
 
 	// Show admin notice for outgoing request (visible to admins only).
 	if ( current_user_can( 'manage_options' ) ) {
@@ -943,7 +943,7 @@ function content_revalidation_tracker_settings_page() {
 					$allowed_post_types = content_revalidation_tracker_get_allowed_post_types();
 					echo '<code>' . esc_html( implode( ', ', $allowed_post_types ) ) . '</code>';
 					?>
-					<p class="description"><?php esc_html_e( 'All public post types are automatically tracked. Use the "crt_allowed_post_types" filter in your theme to customize.', 'content-revalidation-tracker' ); ?></p>
+					<p class="description"><?php esc_html_e( 'All public post types are automatically tracked. Use the "content_revalidation_tracker_allowed_post_types" filter in your theme to customize.', 'content-revalidation-tracker' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -953,7 +953,7 @@ function content_revalidation_tracker_settings_page() {
 					$allowed_taxonomies = content_revalidation_tracker_get_allowed_taxonomies();
 					echo '<code>' . esc_html( implode( ', ', $allowed_taxonomies ) ) . '</code>';
 					?>
-					<p class="description"><?php esc_html_e( 'All public taxonomies are automatically tracked. Use the "crt_allowed_taxonomies" filter in your theme to customize.', 'content-revalidation-tracker' ); ?></p>
+					<p class="description"><?php esc_html_e( 'All public taxonomies are automatically tracked. Use the "content_revalidation_tracker_allowed_taxonomies" filter in your theme to customize.', 'content-revalidation-tracker' ); ?></p>
 				</td>
 			</tr>
 		</table>

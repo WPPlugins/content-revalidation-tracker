@@ -3,9 +3,9 @@ Contributors: dropndot
 Donate link: https://dropndot.com/
 Tags: nextjs, headless, revalidation, api, static
 Requires at least: 6.3
-Tested up to: 6.8
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,11 @@ A: Yes. The plugin works alongside caching plugins — its job is to notify your
 
 == Changelog ==
 
+= 2.0.1 =
+
+- Updated: WordPress "Tested up to" compatibility to 7.0.
+- Fixed: Filter hook names now use the full plugin prefix for WordPress coding standards compliance.
+
 = 2.0.0 =
 
 - Added: Custom post type and taxonomy prefix mapping.
@@ -96,6 +101,9 @@ A: Yes. The plugin works alongside caching plugins — its job is to notify your
 ---
 
 == Upgrade Notice ==
+
+= 2.0.1 =
+Compatibility and coding standards update. If you use custom crt_* filters, switch to the content_revalidation_tracker_* filter names.
 
 = 2.0.0 =
 Major update – includes prefix mapping, manual testing, and improved logging. Please review settings after upgrading.
