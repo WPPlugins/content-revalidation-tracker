@@ -5,7 +5,7 @@ Tags: nextjs, headless, revalidation, isr, static
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,7 @@ export async function POST(req: Request) {
 
 * `content_revalidation_tracker_allowed_post_types`: limit which post types are revalidated.
 * `content_revalidation_tracker_allowed_taxonomies`: limit which taxonomies are revalidated.
+* `content_revalidation_tracker_post_path`: override the frontend path for a post (receives path and WP_Post).
 * `content_revalidation_tracker_author_prefix`: change the author archive prefix.
 * `content_revalidation_tracker_request_timeout`: request timeout in seconds (default 10).
 * `content_revalidation_tracker_concurrency`: parallel requests per run (default 10).
@@ -164,6 +165,18 @@ All settings, the activity log and the retry queue, on every site of a multisite
 
 == Changelog ==
 
+= 2.1.1 =
+
+**Fixed**
+
+* Custom post type prefixes no longer collapse hierarchical or multi-segment permalinks to the last slug. A matching WordPress rewrite base is replaced; remaining path segments are preserved.
+* Time-budget deferrals and batch-wide connection failures are recorded in the Activity log as retrying, and repeated retry rows for the same path are replaced so Activity stays aligned with the retry queue.
+
+**Added**
+
+* `content_revalidation_tracker_post_path` filter to override a post's frontend path.
+* PHPUnit regression tests for path prefixes, rename/trash, queue deduplication, retries and secret redaction.
+
 = 2.1.0 =
 
 **Security**
@@ -223,6 +236,9 @@ All settings, the activity log and the retry queue, on every site of a multisite
 * Initial release with automatic revalidation for posts, pages and users, secret key validation, dashboard logging and admin notices.
 
 == Upgrade Notice ==
+
+= 2.1.1 =
+Preserves multi-segment paths when a post type prefix is set, logs deferred retries in Activity, and adds a post path filter. No settings changes required.
 
 = 2.1.0 =
 Adds header authentication (X-Revalidate-Secret). The ?secret= fallback stays until 3.0.0; see the FAQ to migrate. If your secret is in a NEXT_PUBLIC_ variable, move it to a server-only variable and rotate it.

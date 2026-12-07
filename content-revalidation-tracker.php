@@ -15,7 +15,7 @@
  * Plugin URI: https://wordpress.org/plugins/content-revalidation-tracker/
  * Description: Triggers frontend revalidation (e.g. Next.js on-demand ISR) when posts, terms, or users change.
  * Author: Dropndot Solutions
- * Version: 2.1.0
+ * Version: 2.1.1
  * Author URI: https://dropndot.com/
  * Text Domain: content-revalidation-tracker
  * License: GPL-2.0+
@@ -46,7 +46,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // ========== CONSTANTS ==========
 
 // Public constants since 1.x; renaming them would break third-party code (deferred, see implementation plan D-6).
-define( 'CRT_VERSION', '2.1.0' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Backward-compatible public constant.
+define( 'CRT_VERSION', '2.1.1' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Backward-compatible public constant.
 define( 'CRT_PLUGIN_FILE', __FILE__ ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Backward-compatible public constant.
 
 // ========== HELPER FUNCTIONS ==========
@@ -232,6 +232,85 @@ function content_revalidation_tracker_get_relative_path( $url ) {
 }
 
 /**
+ * Gets the WordPress rewrite base for a post type, when it is a fixed path segment.
+ *
+ * For posts, this is a literal leading segment in the permalink structure
+ * (e.g. "blog" from /blog/%postname%/). Token-only structures (/%postname%/,
+ * /%year%/...) have no base. For other types, it is the rewrite slug.
+ *
+ * @param string $post_type Post type slug.
+ * @return string Base without surrounding slashes, or empty string.
+ */
+function content_revalidation_tracker_get_post_type_rewrite_base( $post_type ) {
+	$post_type = (string) $post_type;
+
+	if ( 'post' === $post_type ) {
+		$structure = (string) get_option( 'permalink_structure' );
+		if ( preg_match( '#^/([^%/]+)/#', $structure, $matches ) ) {
+			return $matches[1];
+		}
+
+		return '';
+	}
+
+	$object = get_post_type_object( $post_type );
+	if ( $object && is_array( $object->rewrite ) && ! empty( $object->rewrite['slug'] ) ) {
+		return trim( (string) $object->rewrite['slug'], '/' );
+	}
+
+	return '';
+}
+
+/**
+ * Applies a frontend post-type prefix while preserving multi-segment paths.
+ *
+ * - Paths that already start with the prefix are left unchanged.
+ * - A matching WordPress rewrite base (including nested slugs like genre/book) is replaced with the frontend prefix.
+ * - Remaining segments (parents, custom URI parts) are kept.
+ * - Query-string permalinks (plain ?p=ID) are left unchanged.
+ *
+ * @param string $path          Relative WordPress path.
+ * @param string $custom_prefix Frontend prefix.
+ * @param string $post_type     Post type slug (used to detect the WP rewrite base).
+ * @return string Prefixed path.
+ */
+function content_revalidation_tracker_apply_post_prefix( $path, $custom_prefix, $post_type = '' ) {
+	$custom_prefix = trim( (string) $custom_prefix, '/' );
+	$path          = (string) $path;
+
+	if ( '' === $custom_prefix || '' === $path || false !== strpos( $path, '?' ) ) {
+		return $path;
+	}
+
+	$segments = array_values( array_filter( explode( '/', trim( $path, '/' ) ), 'strlen' ) );
+	if ( empty( $segments ) ) {
+		return $path;
+	}
+
+	// Already under the configured frontend prefix.
+	if ( $segments[0] === $custom_prefix ) {
+		return '/' . implode( '/', $segments ) . '/';
+	}
+
+	$wp_base = content_revalidation_tracker_get_post_type_rewrite_base( $post_type );
+	if ( '' !== $wp_base ) {
+		$base_segments = array_values( array_filter( explode( '/', $wp_base ), 'strlen' ) );
+		$base_count    = count( $base_segments );
+
+		// Strip the full rewrite base (including nested slugs like "genre/book").
+		if ( $base_count > 0 && array_slice( $segments, 0, $base_count ) === $base_segments ) {
+			$segments = array_slice( $segments, $base_count );
+		}
+	}
+
+	if ( empty( $segments ) ) {
+		return '/' . $custom_prefix . '/';
+	}
+
+	return '/' . $custom_prefix . '/' . implode( '/', $segments ) . '/';
+}
+
+/**
  * Builds the frontend path for a post.
  *
  * @param WP_Post|int $post Post object or ID.
@@ -254,19 +333,20 @@ function content_revalidation_tracker_get_post_path( $post ) {
 	$prefixes  = content_revalidation_tracker_get_post_type_prefixes();
 	$post_type = $post->post_type;
 
-	if ( isset( $prefixes[ $post_type ] ) && ! empty( $prefixes[ $post_type ] ) ) {
-		$custom_prefix = trim( $prefixes[ $post_type ], '/' );
-
-		// Extract the slug from the path.
-		$path_parts = explode( '/', trim( $path, '/' ) );
-		$slug       = end( $path_parts );
-
-		$path = '/' . $custom_prefix . '/' . $slug . '/';
-
+	if ( isset( $prefixes[ $post_type ] ) && '' !== trim( (string) $prefixes[ $post_type ], '/' ) ) {
+		$path = content_revalidation_tracker_apply_post_prefix( $path, $prefixes[ $post_type ], $post_type );
 		content_revalidation_tracker_log( "Using custom prefix for {$post_type}: {$path}" );
 	}
 
-	return $path;
+	/**
+	 * Filters the frontend path for a post before it is queued for revalidation.
+	 *
+	 * @since 2.1.1
+	 *
+	 * @param string  $path Frontend path (with trailing slash when applicable).
+	 * @param WP_Post $post Post object.
+	 */
+	return (string) apply_filters( 'content_revalidation_tracker_post_path', $path, $post );
 }
 
 /**
@@ -819,9 +899,16 @@ function content_revalidation_tracker_process_items( $items ) {
 	while ( $offset < $total ) {
 		// Defer (not fail) when the frontend is unreachable or the time budget would be exceeded.
 		if ( $unreachable || ( microtime( true ) - $start + $timeout ) > $time_limit ) {
+			$defer_reason = $unreachable
+				? __( 'Frontend unreachable; deferred to the retry queue.', 'content-revalidation-tracker' )
+				: __( 'Batch time budget reached; deferred to the retry queue.', 'content-revalidation-tracker' );
+
 			foreach ( array_slice( $items, $offset ) as $item ) {
 				$item['attempts'] = isset( $item['attempts'] ) ? (int) $item['attempts'] : 0;
-				$retry[]          = $item;
+				$delay            = content_revalidation_tracker_retry_delay( (int) $item['attempts'] );
+				/* translators: 1: Deferral reason, 2: Seconds until the next attempt. */
+				content_revalidation_tracker_record_result( $item, 'retry', sprintf( __( '%1$s Next attempt in %2$d seconds.', 'content-revalidation-tracker' ), $defer_reason, $delay ), $log );
+				$retry[] = $item;
 			}
 			break;
 		}
@@ -1061,6 +1148,10 @@ function content_revalidation_tracker_add_log_entry( $entry ) {
 /**
  * Appends several entries to the activity log with a single option write.
  *
+ * When a path is logged again, previous "retry" rows for that path are removed
+ * so Activity shows one current retry state per path (matching the retry queue)
+ * instead of stacking duplicate retry lines on each attempt.
+ *
  * @param array $entries Log entries.
  * @return void
  */
@@ -1069,9 +1160,33 @@ function content_revalidation_tracker_add_log_entries( $entries ) {
 		return;
 	}
 
+	$entries = array_values( $entries );
+
 	$log = get_option( 'crt_last_revalidation', array() );
 	if ( ! is_array( $log ) ) {
 		$log = array();
+	}
+
+	$paths_updating = array();
+	foreach ( $entries as $entry ) {
+		if ( ! empty( $entry['path'] ) ) {
+			$paths_updating[ (string) $entry['path'] ] = true;
+		}
+	}
+
+	if ( ! empty( $paths_updating ) ) {
+		$log = array_values(
+			array_filter(
+				$log,
+				static function ( $entry ) use ( $paths_updating ) {
+					if ( empty( $entry['path'] ) || empty( $paths_updating[ (string) $entry['path'] ] ) ) {
+						return true;
+					}
+
+					return ! isset( $entry['result'] ) || 'retry' !== $entry['result'];
+				}
+			)
+		);
 	}
 
 	$limit = absint( get_option( 'content_revalidation_tracker_log_limit', 10 ) );
@@ -1080,7 +1195,7 @@ function content_revalidation_tracker_add_log_entries( $entries ) {
 	}
 	$limit = min( $limit, 100 );
 
-	$log = array_slice( array_merge( $log, array_values( $entries ) ), -$limit );
+	$log = array_slice( array_merge( $log, $entries ), -$limit );
 
 	update_option( 'crt_last_revalidation', $log, false );
 }
