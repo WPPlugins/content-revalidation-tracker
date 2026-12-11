@@ -295,9 +295,27 @@
 			return;
 		}
 		var update = function () {
-			var value = input.value.trim().replace( /^\/+|\/+$/g, '' );
-			preview.textContent = value ? '/' + value + '/[slug]/' : input.getAttribute( 'data-crt-default' );
-			preview.classList.toggle( 'is-custom', !! value );
+			var raw = input.value.trim();
+			var value = raw.replace( /^\/+|\/+$/g, '' );
+			var isRoot = '' === value && '' !== raw;
+			var def = input.getAttribute( 'data-crt-default' ) || '';
+			var custom = false;
+			if ( isRoot ) {
+				// Slash-only is a CPT root sentinel ("/[slug]/"). Author/taxonomy
+				// defaults already start with "/" and keep their runtime paths.
+				if ( '/' === def.charAt( 0 ) ) {
+					preview.textContent = def;
+				} else {
+					preview.textContent = '/[slug]/';
+					custom = true;
+				}
+			} else if ( value ) {
+				preview.textContent = '/' + value + '/[slug]/';
+				custom = true;
+			} else {
+				preview.textContent = def;
+			}
+			preview.classList.toggle( 'is-custom', custom );
 		};
 		input.addEventListener( 'input', update );
 		update();

@@ -15,7 +15,7 @@
  * Plugin URI: https://wordpress.org/plugins/content-revalidation-tracker/
  * Description: Triggers frontend revalidation (e.g. Next.js on-demand ISR) when posts, terms, or users change.
  * Author: Dropndot Solutions
- * Version: 2.1.1
+ * Version: 2.2.0
  * Author URI: https://dropndot.com/
  * Text Domain: content-revalidation-tracker
  * License: GPL-2.0+
@@ -46,7 +46,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // ========== CONSTANTS ==========
 
 // Public constants since 1.x; renaming them would break third-party code (deferred, see implementation plan D-6).
-define( 'CRT_VERSION', '2.1.1' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Backward-compatible public constant.
+define( 'CRT_VERSION', '2.2.0' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Backward-compatible public constant.
 define( 'CRT_PLUGIN_FILE', __FILE__ ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Backward-compatible public constant.
 
 // ========== HELPER FUNCTIONS ==========
@@ -267,18 +267,21 @@ function content_revalidation_tracker_get_post_type_rewrite_base( $post_type ) {
  * - Paths that already start with the prefix are left unchanged.
  * - A matching WordPress rewrite base (including nested slugs like genre/book) is replaced with the frontend prefix.
  * - Remaining segments (parents, custom URI parts) are kept.
+ * - An explicit "/" prefix means root-level routing: strip the WP base and keep remaining segments.
  * - Query-string permalinks (plain ?p=ID) are left unchanged.
  *
  * @param string $path          Relative WordPress path.
- * @param string $custom_prefix Frontend prefix.
+ * @param string $custom_prefix Frontend prefix, or "/" for an explicit root-level route.
  * @param string $post_type     Post type slug (used to detect the WP rewrite base).
  * @return string Prefixed path.
  */
 function content_revalidation_tracker_apply_post_prefix( $path, $custom_prefix, $post_type = '' ) {
-	$custom_prefix = trim( (string) $custom_prefix, '/' );
+	$raw_prefix    = (string) $custom_prefix;
+	$custom_prefix = trim( $raw_prefix, '/' );
+	$is_root       = ( '' === $custom_prefix && '' !== $raw_prefix );
 	$path          = (string) $path;
 
-	if ( '' === $custom_prefix || '' === $path || false !== strpos( $path, '?' ) ) {
+	if ( ( ! $is_root && '' === $custom_prefix ) || '' === $path || false !== strpos( $path, '?' ) ) {
 		return $path;
 	}
 
@@ -287,8 +290,8 @@ function content_revalidation_tracker_apply_post_prefix( $path, $custom_prefix, 
 		return $path;
 	}
 
-	// Already under the configured frontend prefix.
-	if ( $segments[0] === $custom_prefix ) {
+	// Already under the configured frontend prefix (not applicable to root).
+	if ( ! $is_root && $segments[0] === $custom_prefix ) {
 		return '/' . implode( '/', $segments ) . '/';
 	}
 
@@ -301,6 +304,14 @@ function content_revalidation_tracker_apply_post_prefix( $path, $custom_prefix, 
 		if ( $base_count > 0 && array_slice( $segments, 0, $base_count ) === $base_segments ) {
 			$segments = array_slice( $segments, $base_count );
 		}
+	}
+
+	if ( $is_root ) {
+		if ( empty( $segments ) ) {
+			return '/';
+		}
+
+		return '/' . implode( '/', $segments ) . '/';
 	}
 
 	if ( empty( $segments ) ) {
@@ -333,7 +344,8 @@ function content_revalidation_tracker_get_post_path( $post ) {
 	$prefixes  = content_revalidation_tracker_get_post_type_prefixes();
 	$post_type = $post->post_type;
 
-	if ( isset( $prefixes[ $post_type ] ) && '' !== trim( (string) $prefixes[ $post_type ], '/' ) ) {
+	// Non-empty includes the explicit root sentinel "/"; empty/missing keeps the WordPress path.
+	if ( isset( $prefixes[ $post_type ] ) && '' !== (string) $prefixes[ $post_type ] ) {
 		$path = content_revalidation_tracker_apply_post_prefix( $path, $prefixes[ $post_type ], $post_type );
 		content_revalidation_tracker_log( "Using custom prefix for {$post_type}: {$path}" );
 	}
@@ -363,8 +375,9 @@ function content_revalidation_tracker_get_term_path( $term ) {
 	$taxonomy = $term->taxonomy;
 	$prefixes = content_revalidation_tracker_get_taxonomy_prefixes();
 
-	if ( isset( $prefixes[ $taxonomy ] ) && ! empty( $prefixes[ $taxonomy ] ) ) {
-		$custom_prefix = trim( $prefixes[ $taxonomy ], '/' );
+	// Require a non-empty trimmed prefix so "/" (root sentinel) cannot produce "//{slug}/".
+	if ( isset( $prefixes[ $taxonomy ] ) && '' !== trim( (string) $prefixes[ $taxonomy ], '/' ) ) {
+		$custom_prefix = trim( (string) $prefixes[ $taxonomy ], '/' );
 		$path          = '/' . $custom_prefix . '/' . $term->slug . '/';
 		content_revalidation_tracker_log( "Using custom prefix for {$taxonomy}: {$path}" );
 	} else {
@@ -426,14 +439,23 @@ function content_revalidation_tracker_previous_term_path( $term_id, $path = null
 /**
  * Sanitizes a URL prefix for a post type or taxonomy.
  *
+ * Empty input remains empty (WordPress permalink / default path). Slash-only
+ * input ("/", "//") is preserved as "/" for an explicit root-level route.
+ * Other values are returned without surrounding slashes.
+ *
  * @param string $prefix Raw prefix.
- * @return string Prefix without slashes at either end.
+ * @return string Prefix without surrounding slashes, or "/" for root, or "".
  */
 function content_revalidation_tracker_sanitize_prefix( $prefix ) {
 	$prefix = sanitize_text_field( (string) $prefix );
 	$prefix = (string) preg_replace( '/[\s?#&]+/', '', $prefix );
 
-	return trim( $prefix, '/' );
+	$trimmed = trim( $prefix, '/' );
+	if ( '' === $trimmed ) {
+		return ( '' === $prefix ) ? '' : '/';
+	}
+
+	return $trimmed;
 }
 
 // ========== REQUESTS ==========
@@ -2647,7 +2669,9 @@ function content_revalidation_tracker_settings_page() {
 									</div>
 									<span class="crt-preview" data-crt-preview>
 										<?php
-										if ( '' !== $current_prefix ) {
+										if ( '/' === $current_prefix ) {
+											echo esc_html( '/[slug]/' );
+										} elseif ( '' !== $current_prefix ) {
 											echo esc_html( '/' . trim( $current_prefix, '/' ) . '/[slug]/' );
 										} else {
 											esc_html_e( 'WordPress path', 'content-revalidation-tracker' );
@@ -2736,7 +2760,7 @@ function content_revalidation_tracker_settings_page() {
 												aria-label="<?php echo esc_attr( sprintf( /* translators: %s: taxonomy label */ __( 'Custom prefix for %s', 'content-revalidation-tracker' ), $tax_obj->labels->name ) ); ?>" />
 									</div>
 									<span class="crt-preview" data-crt-preview>
-										<?php echo esc_html( '' !== $current_prefix ? '/' . trim( $current_prefix, '/' ) . '/[slug]/' : '/[slug]/' ); ?>
+										<?php echo esc_html( '' !== trim( (string) $current_prefix, '/' ) ? '/' . trim( $current_prefix, '/' ) . '/[slug]/' : '/[slug]/' ); ?>
 									</span>
 								</td>
 							</tr>
@@ -2812,7 +2836,7 @@ function content_revalidation_tracker_settings_page() {
 											aria-label="<?php esc_attr_e( 'Custom prefix for author archives', 'content-revalidation-tracker' ); ?>" />
 								</div>
 								<span class="crt-preview" data-crt-preview>
-									<?php echo esc_html( '' !== $current_author_prefix ? '/' . trim( $current_author_prefix, '/' ) . '/[slug]/' : '/author/[slug]/' ); ?>
+									<?php echo esc_html( '' !== trim( (string) $current_author_prefix, '/' ) ? '/' . trim( $current_author_prefix, '/' ) . '/[slug]/' : '/author/[slug]/' ); ?>
 								</span>
 							</td>
 						</tr>

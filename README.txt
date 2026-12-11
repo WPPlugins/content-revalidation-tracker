@@ -3,9 +3,9 @@ Contributors: dropndot
 Donate link: https://dropndot.com/
 Tags: nextjs, headless, revalidation, isr, static
 Requires at least: 6.3
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 2.1.1
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -165,6 +165,17 @@ All settings, the activity log and the retry queue, on every site of a multisite
 
 == Changelog ==
 
+= 2.2.0 =
+
+**Added**
+
+* Custom Post Type URL Mapping now accepts `/` as an explicit root-level frontend prefix. WordPress rewrite bases are stripped and remaining hierarchical path segments are preserved (for example `/collections/my-post/` becomes `/my-post/`).
+* Empty prefixes continue to use the original WordPress permalink path, so existing mappings are unchanged.
+
+**Fixed**
+
+* Author archive live preview no longer treats `/` as a root CPT path; it keeps the default `/author/[slug]/` preview to match runtime behaviour.
+
 = 2.1.1 =
 
 **Fixed**
@@ -236,6 +247,9 @@ All settings, the activity log and the retry queue, on every site of a multisite
 * Initial release with automatic revalidation for posts, pages and users, secret key validation, dashboard logging and admin notices.
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+Adds optional root-level CPT frontend prefixes (`/`) while keeping empty prefixes as the WordPress permalink. No settings migration required; existing mappings stay as they are.
 
 = 2.1.1 =
 Preserves multi-segment paths when a post type prefix is set, logs deferred retries in Activity, and adds a post path filter. No settings changes required.
